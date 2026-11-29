@@ -1,0 +1,2 @@
+namespace LibraryManagement.Models;
+public class Borrow { public int BorrowID { get; set; } public int ReaderID { get; set; } public int AccountID { get; set; } public DateTime BorrowDate { get; set; } public DateTime DueDate { get; set; } public string Status { get; set; } = ""; }
