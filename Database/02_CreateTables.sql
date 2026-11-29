@@ -48,3 +48,8 @@ CONSTRAINT FK_Borrow_Reader FOREIGN KEY (ReaderID) REFERENCES Reader(ReaderID), 
 CREATE TABLE BorrowDetail (BorrowDetailID INT IDENTITY(1,1) PRIMARY KEY, BorrowID INT NOT NULL, BookID INT NOT NULL, Quantity INT NOT NULL, ReturnedQuantity INT NOT NULL DEFAULT 0, Status NVARCHAR(30) NOT NULL DEFAULT N'Đang mượn',
 CONSTRAINT FK_BorrowDetail_Borrow FOREIGN KEY (BorrowID) REFERENCES Borrow(BorrowID), CONSTRAINT FK_BorrowDetail_Book FOREIGN KEY (BookID) REFERENCES Book(BookID), CONSTRAINT CK_BorrowDetail_Quantity CHECK (Quantity>0), CONSTRAINT CK_BorrowDetail_Returned CHECK (ReturnedQuantity>=0 AND ReturnedQuantity<=Quantity));
 GO
+IF COL_LENGTH('Book', 'IsActive') IS NULL
+BEGIN
+    ALTER TABLE Book ADD IsActive BIT NOT NULL DEFAULT 1;
+END
+GO
