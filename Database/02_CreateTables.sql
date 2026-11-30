@@ -7,207 +7,206 @@ USE master;
 GO
 
 IF DB_ID('LibraryManagementDB') IS NULL
-BEGIN
     CREATE DATABASE LibraryManagementDB;
-END
 GO
 
 USE LibraryManagementDB;
 GO
 
 -- =============================================
--- 2. BANG ACCOUNT
+-- 2. BANG TAI KHOAN
 -- =============================================
 
-CREATE TABLE Account
+CREATE TABLE TaiKhoan
 (
-    AccountID INT IDENTITY(1,1) PRIMARY KEY,
-    Username VARCHAR(50) NOT NULL UNIQUE,
-    PasswordHash VARCHAR(255) NOT NULL,
-    Role NVARCHAR(20) NOT NULL,
-    ReaderID INT NULL,
-    IsActive BIT NOT NULL DEFAULT 1,
+    MaTaiKhoan INT IDENTITY(1,1) PRIMARY KEY,
+    TenDangNhap VARCHAR(50) NOT NULL UNIQUE,
+    MatKhauHash VARCHAR(255) NOT NULL,
+    VaiTro NVARCHAR(20) NOT NULL,
+    MaDocGia INT NULL,
+    DangHoatDong BIT NOT NULL DEFAULT 1,
 
-    CONSTRAINT CK_Account_Role
+    CONSTRAINT CK_TaiKhoan_VaiTro
     CHECK
     (
-        (Role IN (N'Admin', N'Librarian')
-            AND ReaderID IS NULL)
+        (VaiTro IN (N'Admin', N'Librarian')
+            AND MaDocGia IS NULL)
         OR
-        (Role = N'Reader'
-            AND ReaderID IS NOT NULL)
+        (VaiTro = N'Reader'
+            AND MaDocGia IS NOT NULL)
     )
 );
 GO
 
 -- =============================================
--- 3. BANG AUTHOR
+-- 3. BANG TAC GIA
 -- =============================================
 
-CREATE TABLE Author
+CREATE TABLE TacGia
 (
-    AuthorID INT IDENTITY(1,1) PRIMARY KEY,
-    AuthorName NVARCHAR(100) NOT NULL,
-    Description NVARCHAR(500),
-    IsActive BIT NOT NULL DEFAULT 1
+    MaTacGia INT IDENTITY(1,1) PRIMARY KEY,
+    TenTacGia NVARCHAR(100) NOT NULL,
+    MoTa NVARCHAR(500),
+    DangHoatDong BIT NOT NULL DEFAULT 1
 );
 GO
 
 -- =============================================
--- 4. BANG CATEGORY
+-- 4. BANG THE LOAI
 -- =============================================
 
-CREATE TABLE Category
+CREATE TABLE TheLoai
 (
-    CategoryID INT IDENTITY(1,1) PRIMARY KEY,
-    CategoryName NVARCHAR(100) NOT NULL UNIQUE,
-    Description NVARCHAR(500),
-    IsActive BIT NOT NULL DEFAULT 1
+    MaTheLoai INT IDENTITY(1,1) PRIMARY KEY,
+    TenTheLoai NVARCHAR(100) NOT NULL UNIQUE,
+    MoTa NVARCHAR(500),
+    DangHoatDong BIT NOT NULL DEFAULT 1
 );
 GO
 
 -- =============================================
--- 5. BANG PUBLISHER
+-- 5. BANG NHA XUAT BAN
 -- =============================================
 
-CREATE TABLE Publisher
+CREATE TABLE NhaXuatBan
 (
-    PublisherID INT IDENTITY(1,1) PRIMARY KEY,
-    PublisherName NVARCHAR(150) NOT NULL,
-    Address NVARCHAR(250),
-    Phone VARCHAR(20),
-    IsActive BIT NOT NULL DEFAULT 1
+    MaNhaXuatBan INT IDENTITY(1,1) PRIMARY KEY,
+    TenNhaXuatBan NVARCHAR(150) NOT NULL,
+    DiaChi NVARCHAR(250),
+    SoDienThoai VARCHAR(20),
+    DangHoatDong BIT NOT NULL DEFAULT 1
 );
 GO
 
 -- =============================================
--- 6. BANG READER
+-- 6. BANG DOC GIA
 -- =============================================
 
-CREATE TABLE Reader
+CREATE TABLE DocGia
 (
-    ReaderID INT IDENTITY(1,1) PRIMARY KEY,
-    FullName NVARCHAR(100) NOT NULL,
-    DateOfBirth DATE,
-    Gender NVARCHAR(10),
-    Phone VARCHAR(20),
-    Address NVARCHAR(250),
+    MaDocGia INT IDENTITY(1,1) PRIMARY KEY,
+    HoTen NVARCHAR(100) NOT NULL,
+    NgaySinh DATE,
+    GioiTinh NVARCHAR(10),
+    SoDienThoai VARCHAR(20),
+    DiaChi NVARCHAR(250),
     Email VARCHAR(100),
-    RegisterDate DATE NOT NULL
+    NgayDangKy DATE NOT NULL
         DEFAULT CONVERT(DATE, GETDATE()),
-    IsActive BIT NOT NULL DEFAULT 1,
+    DangHoatDong BIT NOT NULL DEFAULT 1,
 
-    CONSTRAINT CK_Reader_Gender
+    CONSTRAINT CK_DocGia_GioiTinh
     CHECK
     (
-        Gender IS NULL
-        OR Gender IN (N'Nam', N'Nữ', N'Khác')
+        GioiTinh IS NULL
+        OR GioiTinh IN (N'Nam', N'Nữ', N'Khác')
     ),
 
-    CONSTRAINT CK_Reader_DateOfBirth
+    CONSTRAINT CK_DocGia_NgaySinh
     CHECK
     (
-        DateOfBirth IS NULL
-        OR DateOfBirth <= CONVERT(DATE, GETDATE())
+        NgaySinh IS NULL
+        OR NgaySinh <= CONVERT(DATE, GETDATE())
     )
 );
 GO
 
 -- =============================================
--- 7. THEM KHOA NGOAI ACCOUNT - READER
+-- 7. KHOA NGOAI TAI KHOAN - DOC GIA
 -- =============================================
 
-ALTER TABLE Account
-ADD CONSTRAINT FK_Account_Reader
-FOREIGN KEY (ReaderID)
-REFERENCES Reader(ReaderID);
+ALTER TABLE TaiKhoan
+ADD CONSTRAINT FK_TaiKhoan_DocGia
+FOREIGN KEY (MaDocGia)
+REFERENCES DocGia(MaDocGia);
 GO
 
-CREATE UNIQUE INDEX UQ_Account_ReaderID
-ON Account(ReaderID)
-WHERE ReaderID IS NOT NULL;
+CREATE UNIQUE INDEX UQ_TaiKhoan_MaDocGia
+ON TaiKhoan(MaDocGia)
+WHERE MaDocGia IS NOT NULL;
 GO
 
 -- =============================================
--- 8. BANG BOOK
+-- 8. BANG SACH
 -- =============================================
 
-CREATE TABLE Book
+CREATE TABLE Sach
 (
-    BookID INT IDENTITY(1,1) PRIMARY KEY,
-    BookName NVARCHAR(200) NOT NULL,
-    AuthorID INT NOT NULL,
-    CategoryID INT NOT NULL,
-    PublisherID INT NOT NULL,
-    PublishYear INT,
-    Price DECIMAL(12,2) NOT NULL DEFAULT 0,
-    TotalQuantity INT NOT NULL DEFAULT 0,
-    AvailableQuantity INT NOT NULL DEFAULT 0,
-    IsActive BIT NOT NULL DEFAULT 1,
+    MaSach INT IDENTITY(1,1) PRIMARY KEY,
+    TenSach NVARCHAR(200) NOT NULL,
+    MaTacGia INT NOT NULL,
+    MaTheLoai INT NOT NULL,
+    MaNhaXuatBan INT NOT NULL,
+    NamXuatBan INT,
+    GiaTien DECIMAL(12,2) NOT NULL DEFAULT 0,
+    TongSoLuong INT NOT NULL DEFAULT 0,
+    SoLuongCon INT NOT NULL DEFAULT 0,
+    DangHoatDong BIT NOT NULL DEFAULT 1,
 
-    CONSTRAINT FK_Book_Author
-    FOREIGN KEY (AuthorID)
-    REFERENCES Author(AuthorID),
+    CONSTRAINT FK_Sach_TacGia
+    FOREIGN KEY (MaTacGia)
+    REFERENCES TacGia(MaTacGia),
 
-    CONSTRAINT FK_Book_Category
-    FOREIGN KEY (CategoryID)
-    REFERENCES Category(CategoryID),
+    CONSTRAINT FK_Sach_TheLoai
+    FOREIGN KEY (MaTheLoai)
+    REFERENCES TheLoai(MaTheLoai),
 
-    CONSTRAINT FK_Book_Publisher
-    FOREIGN KEY (PublisherID)
-    REFERENCES Publisher(PublisherID),
+    CONSTRAINT FK_Sach_NhaXuatBan
+    FOREIGN KEY (MaNhaXuatBan)
+    REFERENCES NhaXuatBan(MaNhaXuatBan),
 
-    CONSTRAINT CK_Book_Price
-    CHECK (Price >= 0),
+    CONSTRAINT CK_Sach_GiaTien
+    CHECK (GiaTien >= 0),
 
-    CONSTRAINT CK_Book_Total
-    CHECK (TotalQuantity >= 0),
+    CONSTRAINT CK_Sach_TongSoLuong
+    CHECK (TongSoLuong >= 0),
 
-    CONSTRAINT CK_Book_Available
+    CONSTRAINT CK_Sach_SoLuongCon
     CHECK
     (
-        AvailableQuantity >= 0
-        AND AvailableQuantity <= TotalQuantity
+        SoLuongCon >= 0
+        AND SoLuongCon <= TongSoLuong
     ),
 
-    CONSTRAINT CK_Book_PublishYear
+    CONSTRAINT CK_Sach_NamXuatBan
     CHECK
     (
-        PublishYear IS NULL
-        OR PublishYear BETWEEN 1 AND YEAR(GETDATE())
+        NamXuatBan IS NULL
+        OR NamXuatBan BETWEEN 1 AND YEAR(GETDATE())
     )
 );
 GO
 
 -- =============================================
--- 9. BANG BORROW
+-- 9. BANG PHIEU MUON
 -- =============================================
 
-CREATE TABLE Borrow
+CREATE TABLE PhieuMuon
 (
-    BorrowID INT IDENTITY(1,1) PRIMARY KEY,
-    ReaderID INT NOT NULL,
-    AccountID INT NOT NULL,
-    BorrowDate DATE NOT NULL
+    MaPhieuMuon INT IDENTITY(1,1) PRIMARY KEY,
+    MaDocGia INT NOT NULL,
+    MaTaiKhoan INT NOT NULL,
+    NgayMuon DATE NOT NULL
         DEFAULT CONVERT(DATE, GETDATE()),
-    DueDate DATE NOT NULL,
-    Status NVARCHAR(30) NOT NULL DEFAULT N'Đang mượn',
+    HanTra DATE NOT NULL,
+    TrangThai NVARCHAR(30) NOT NULL
+        DEFAULT N'Đang mượn',
 
-    CONSTRAINT FK_Borrow_Reader
-    FOREIGN KEY (ReaderID)
-    REFERENCES Reader(ReaderID),
+    CONSTRAINT FK_PhieuMuon_DocGia
+    FOREIGN KEY (MaDocGia)
+    REFERENCES DocGia(MaDocGia),
 
-    CONSTRAINT FK_Borrow_Account
-    FOREIGN KEY (AccountID)
-    REFERENCES Account(AccountID),
+    CONSTRAINT FK_PhieuMuon_TaiKhoan
+    FOREIGN KEY (MaTaiKhoan)
+    REFERENCES TaiKhoan(MaTaiKhoan),
 
-    CONSTRAINT CK_Borrow_DueDate
-    CHECK (DueDate >= BorrowDate),
+    CONSTRAINT CK_PhieuMuon_HanTra
+    CHECK (HanTra >= NgayMuon),
 
-    CONSTRAINT CK_Borrow_Status
+    CONSTRAINT CK_PhieuMuon_TrangThai
     CHECK
     (
-        Status IN
+        TrangThai IN
         (
             N'Đang mượn',
             N'Đã trả',
@@ -219,40 +218,41 @@ CREATE TABLE Borrow
 GO
 
 -- =============================================
--- 10. BANG BORROWDETAIL
+-- 10. BANG CHI TIET PHIEU MUON
 -- =============================================
 
-CREATE TABLE BorrowDetail
+CREATE TABLE ChiTietPhieuMuon
 (
-    BorrowDetailID INT IDENTITY(1,1) PRIMARY KEY,
-    BorrowID INT NOT NULL,
-    BookID INT NOT NULL,
-    Quantity INT NOT NULL,
-    ReturnedQuantity INT NOT NULL DEFAULT 0,
-    Status NVARCHAR(30) NOT NULL DEFAULT N'Đang mượn',
+    MaChiTietPhieuMuon INT IDENTITY(1,1) PRIMARY KEY,
+    MaPhieuMuon INT NOT NULL,
+    MaSach INT NOT NULL,
+    SoLuong INT NOT NULL,
+    SoLuongDaTra INT NOT NULL DEFAULT 0,
+    TrangThai NVARCHAR(30) NOT NULL
+        DEFAULT N'Đang mượn',
 
-    CONSTRAINT FK_BorrowDetail_Borrow
-    FOREIGN KEY (BorrowID)
-    REFERENCES Borrow(BorrowID),
+    CONSTRAINT FK_ChiTietPhieuMuon_PhieuMuon
+    FOREIGN KEY (MaPhieuMuon)
+    REFERENCES PhieuMuon(MaPhieuMuon),
 
-    CONSTRAINT FK_BorrowDetail_Book
-    FOREIGN KEY (BookID)
-    REFERENCES Book(BookID),
+    CONSTRAINT FK_ChiTietPhieuMuon_Sach
+    FOREIGN KEY (MaSach)
+    REFERENCES Sach(MaSach),
 
-    CONSTRAINT CK_BorrowDetail_Quantity
-    CHECK (Quantity > 0),
+    CONSTRAINT CK_ChiTietPhieuMuon_SoLuong
+    CHECK (SoLuong > 0),
 
-    CONSTRAINT CK_BorrowDetail_Returned
+    CONSTRAINT CK_ChiTietPhieuMuon_SoLuongDaTra
     CHECK
     (
-        ReturnedQuantity >= 0
-        AND ReturnedQuantity <= Quantity
+        SoLuongDaTra >= 0
+        AND SoLuongDaTra <= SoLuong
     ),
 
-    CONSTRAINT CK_BorrowDetail_Status
+    CONSTRAINT CK_ChiTietPhieuMuon_TrangThai
     CHECK
     (
-        Status IN
+        TrangThai IN
         (
             N'Đang mượn',
             N'Đã trả',
@@ -260,44 +260,43 @@ CREATE TABLE BorrowDetail
         )
     ),
 
-    CONSTRAINT UQ_BorrowDetail_Borrow_Book
-    UNIQUE (BorrowID, BookID)
+    CONSTRAINT UQ_ChiTietPhieuMuon_PhieuMuon_Sach
+    UNIQUE (MaPhieuMuon, MaSach)
 );
 GO
 
 -- =============================================
--- 11. CAC INDEX HO TRO TRUY VAN
+-- 11. CAC INDEX
 -- =============================================
 
-CREATE INDEX IX_Book_AuthorID
-ON Book(AuthorID);
+CREATE INDEX IX_Sach_MaTacGia
+ON Sach(MaTacGia);
 
-CREATE INDEX IX_Book_CategoryID
-ON Book(CategoryID);
+CREATE INDEX IX_Sach_MaTheLoai
+ON Sach(MaTheLoai);
 
-CREATE INDEX IX_Book_PublisherID
-ON Book(PublisherID);
+CREATE INDEX IX_Sach_MaNhaXuatBan
+ON Sach(MaNhaXuatBan);
 
-CREATE INDEX IX_Borrow_ReaderID
-ON Borrow(ReaderID);
+CREATE INDEX IX_PhieuMuon_MaDocGia
+ON PhieuMuon(MaDocGia);
 
-CREATE INDEX IX_Borrow_AccountID
-ON Borrow(AccountID);
+CREATE INDEX IX_PhieuMuon_MaTaiKhoan
+ON PhieuMuon(MaTaiKhoan);
 
-CREATE INDEX IX_BorrowDetail_BookID
-ON BorrowDetail(BookID);
+CREATE INDEX IX_ChiTietPhieuMuon_MaSach
+ON ChiTietPhieuMuon(MaSach);
 GO
 
 -- =============================================
--- 12. KIEM TRA CAC BANG DA TAO
+-- 12. KIEM TRA DATABASE
 -- =============================================
 
-SELECT
-    TABLE_NAME
+SELECT TABLE_NAME
 FROM INFORMATION_SCHEMA.TABLES
 WHERE TABLE_TYPE = 'BASE TABLE'
 ORDER BY TABLE_NAME;
 GO
 
-PRINT N'Tao database LibraryManagementDB thanh cong!';
+PRINT N'Tao database thanh cong!';
 GO
