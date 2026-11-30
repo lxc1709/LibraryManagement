@@ -1,8 +1,17 @@
-namespace LibraryManagement.Models
+
+namespace LibraryManagement.Models;
+
+public class Author
 {
-    public class Author
-    {
-        public int AuthorId { get; set; }
-        public string AuthorName { get; set; }
-    }
+    // Ma tac gia
+    public int MaTacGia { get; set; }
+
+    // Ten tac gia
+    public string TenTacGia { get; set; } = string.Empty;
+
+    // Mo ta tac gia
+    public string? MoTa { get; set; }
+
+    // Trang thai hoat dong
+    public bool DangHoatDong { get; set; } = true;
 }
