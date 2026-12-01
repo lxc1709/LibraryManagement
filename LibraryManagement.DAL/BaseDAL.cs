@@ -1,4 +1,4 @@
-﻿using System.Data;
+using System.Data;
 using Microsoft.Data.SqlClient;
 
 namespace LibraryManagement.DAL
@@ -10,7 +10,7 @@ namespace LibraryManagement.DAL
             return DbConnectionFactory.CreateConnection();
         }
 
-        protected int ExecuteNonQuery(string query, SqlParameter[] parameters = null)
+        protected int ExecuteNonQuery(string query, SqlParameter[]? parameters = null)
         {
             using (SqlConnection connection = CreateConnection())
             {
@@ -28,7 +28,7 @@ namespace LibraryManagement.DAL
             }
         }
 
-        protected DataTable ExecuteQuery(string query, SqlParameter[] parameters = null)
+        protected DataTable ExecuteQuery(string query, SqlParameter[]? parameters = null)
         {
             using (SqlConnection connection = CreateConnection())
             {
