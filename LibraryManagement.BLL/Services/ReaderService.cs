@@ -65,6 +65,15 @@ namespace LibraryManagement.BLL.Services
             return _readerRepository.Deactivate(readerID);
         }
 
+        // Kích hoạt lại độc giả
+        public bool ActivateReader(int readerID)
+        {
+            if (readerID <= 0)
+                throw new ArgumentException("Mã độc giả không hợp lệ.");
+
+            return _readerRepository.Activate(readerID);
+        }
+
         // 6. Kiểm tra dữ liệu độc giả
         private void ValidateReader(Reader reader)
         {

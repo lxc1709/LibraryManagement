@@ -1,5 +1,4 @@
-﻿
-using System;
+﻿using System;
 using LibraryManagement.DAL.Repositories;
 using LibraryManagement.Models;
 
@@ -51,6 +50,7 @@ namespace LibraryManagement.BLL.Services
             return account != null && account.IsActive;
         }
 
+        // Đăng nhập và kiểm tra mật khẩu
         public Account? Login(string username, string password)
         {
             if (string.IsNullOrWhiteSpace(username) ||
@@ -100,6 +100,7 @@ namespace LibraryManagement.BLL.Services
             }
         }
 
+        // Mã hóa mật khẩu bằng BCrypt
         public string HashPassword(string password)
         {
             if (string.IsNullOrWhiteSpace(password))
@@ -108,7 +109,43 @@ namespace LibraryManagement.BLL.Services
                     "Mật khẩu không được để trống.");
             }
 
+            if (password.Length < 8)
+            {
+                throw new ArgumentException(
+                    "Mật khẩu phải có ít nhất 8 ký tự.");
+            }
+
             return BCrypt.Net.BCrypt.HashPassword(password);
+        }
+
+        // Thiết lập mật khẩu cho tài khoản
+        public bool SetAccountPassword(int accountID, string password)
+        {
+            if (accountID <= 0)
+            {
+                throw new ArgumentException(
+                    "Mã tài khoản không hợp lệ.");
+            }
+
+            if (string.IsNullOrWhiteSpace(password) ||
+                password.Length < 8)
+            {
+                throw new ArgumentException(
+                    "Mật khẩu phải có ít nhất 8 ký tự.");
+            }
+
+            Account? account = _accountRepository.GetById(accountID);
+
+            if (account == null)
+            {
+                throw new ArgumentException(
+                    "Tài khoản không tồn tại.");
+            }
+
+            string passwordHash = HashPassword(password);
+
+            return _accountRepository.UpdatePasswordHash(
+                accountID, passwordHash);
         }
     }
 }

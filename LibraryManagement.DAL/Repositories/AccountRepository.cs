@@ -1,5 +1,4 @@
-﻿
-using System;
+﻿using System;
 using System.Data;
 using Microsoft.Data.SqlClient;
 using LibraryManagement.Models;
@@ -8,6 +7,7 @@ namespace LibraryManagement.DAL.Repositories
 {
     public class AccountRepository : BaseDAL
     {
+        // Lấy tài khoản theo tên đăng nhập
         public Account? GetByUsername(string username)
         {
             string query = @"
@@ -37,6 +37,7 @@ namespace LibraryManagement.DAL.Repositories
             return MapAccount(table.Rows[0]);
         }
 
+        // Lấy tài khoản theo mã
         public Account? GetById(int accountID)
         {
             string query = @"
@@ -66,6 +67,30 @@ namespace LibraryManagement.DAL.Repositories
             return MapAccount(table.Rows[0]);
         }
 
+        // Cập nhật mật khẩu đã mã hóa
+        public bool UpdatePasswordHash(int accountID, string passwordHash)
+        {
+            string query = @"
+                UPDATE TaiKhoan
+                SET MatKhauHash = @PasswordHash
+                WHERE MaTaiKhoan = @AccountID";
+
+            SqlParameter[] parameters =
+            {
+                new SqlParameter("@PasswordHash", SqlDbType.VarChar, 255)
+                {
+                    Value = passwordHash
+                },
+                new SqlParameter("@AccountID", SqlDbType.Int)
+                {
+                    Value = accountID
+                }
+            };
+
+            return ExecuteNonQuery(query, parameters) > 0;
+        }
+
+        // Chuyển dữ liệu từ DataRow sang Account
         private Account MapAccount(DataRow row)
         {
             return new Account

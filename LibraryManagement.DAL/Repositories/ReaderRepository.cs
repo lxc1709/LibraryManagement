@@ -196,7 +196,24 @@ namespace LibraryManagement.DAL.Repositories
 
             return ExecuteNonQuery(query, parameters) > 0;
         }
+        // Kích hoạt lại độc giả
+        public bool Activate(int readerID)
+        {
+            string query = @"
+        UPDATE DocGia
+        SET DangHoatDong = 1
+        WHERE MaDocGia = @MaDocGia";
 
+            SqlParameter[] parameters =
+            {
+        new SqlParameter("@MaDocGia", SqlDbType.Int)
+        {
+            Value = readerID
+        }
+    };
+
+            return ExecuteNonQuery(query, parameters) > 0;
+        }
         // 6. Chuyển dữ liệu từ DataRow sang Reader
         private Reader MapReader(DataRow row)
         {

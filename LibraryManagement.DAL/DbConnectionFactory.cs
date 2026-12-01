@@ -11,7 +11,7 @@ namespace LibraryManagement.DAL
         {
             string? configured = Environment.GetEnvironmentVariable("LIBRARYMANAGEMENT_CONNECTION_STRING");
             return string.IsNullOrWhiteSpace(configured)
-                ? "Server=.\\SQLEXPRESS;Database=LibraryManagementDB;Trusted_Connection=True;TrustServerCertificate=True;"
+                ? "Server=LXCUONG\\SQLEXPRESS;Database=LibraryManagementDB;Trusted_Connection=True;TrustServerCertificate=True;"
                 : configured;
         }
 
