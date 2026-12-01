@@ -29,6 +29,9 @@ public class BookManagementControl : UserControl
     private int _selectedId;
     private bool _selectedIsActive;
 
+    public event EventHandler? ManageAuthorsRequested;
+    public event EventHandler? ManageCategoriesRequested;
+
     public BookManagementControl()
     {
         Dock = DockStyle.Fill;
@@ -53,7 +56,13 @@ public class BookManagementControl : UserControl
         };
         AddField(fields, "Tên sách", _name, 68);
         AddField(fields, "Tác giả", _author, 52);
+        var manageAuthorsButton = new Button { Text = "Thêm tác giả", AutoSize = true };
+        manageAuthorsButton.Click += (_, e) => ManageAuthorsRequested?.Invoke(this, e);
+        fields.Controls.Add(manageAuthorsButton);
         AddField(fields, "Thể loại", _category, 52);
+        var manageCategoriesButton = new Button { Text = "Thêm thể loại", AutoSize = true };
+        manageCategoriesButton.Click += (_, e) => ManageCategoriesRequested?.Invoke(this, e);
+        fields.Controls.Add(manageCategoriesButton);
         AddField(fields, "Nhà xuất bản", _publisher, 90);
         AddField(fields, "Năm XB", _year, 58);
         AddField(fields, "Giá tiền", _price, 58);
@@ -68,7 +77,11 @@ public class BookManagementControl : UserControl
         updateButton.Click += (_, _) => Save(isUpdate: true);
         _toggleButton.Click += ToggleActive;
         clearButton.Click += (_, _) => ClearForm();
-        refreshButton.Click += (_, _) => LoadBooks();
+        refreshButton.Click += (_, _) =>
+        {
+            RefreshLookups();
+            LoadBooks();
+        };
         actions.Controls.AddRange(new Control[] { addButton, updateButton, _toggleButton, clearButton, refreshButton });
 
         var searchBox = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
@@ -130,6 +143,28 @@ public class BookManagementControl : UserControl
         {
             MessageBox.Show($"Không tải được danh mục tác giả, thể loại hoặc nhà xuất bản. Kiểm tra các bảng TacGia, TheLoai và NhaXuatBan.\n\n{ex.Message}", "Lỗi CSDL", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
+    }
+
+    public void RefreshLookups()
+    {
+        int authorId = CurrentLookupID(_author);
+        int categoryId = CurrentLookupID(_category);
+        int publisherId = CurrentLookupID(_publisher);
+        LoadLookups(authorId, categoryId, publisherId);
+
+        if (authorId > 0)
+            _author.SelectedValue = authorId;
+        if (categoryId > 0)
+            _category.SelectedValue = categoryId;
+        if (publisherId > 0)
+            _publisher.SelectedValue = publisherId;
+    }
+
+    private int CurrentLookupID(ComboBox combo)
+    {
+        if (_selectedId <= 0 || combo.SelectedValue is null || combo.SelectedValue == DBNull.Value)
+            return 0;
+        return Convert.ToInt32(combo.SelectedValue);
     }
 
     private static void BindLookup(ComboBox combo, DataTable data, string valueMember)
