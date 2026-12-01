@@ -45,10 +45,21 @@ public class MainForm : Form
         var tabs = new TabControl { Dock = DockStyle.Fill };
         var authorsPage = new TabPage("Tác giả");
         authorsPage.Controls.Add(new AuthorManagementControl());
+        var categoriesPage = new TabPage("Thể loại");
+        categoriesPage.Controls.Add(new CategoryManagementControl());
         var booksPage = new TabPage("Sách");
-        booksPage.Controls.Add(new BookManagementControl());
+        var booksControl = new BookManagementControl();
+        booksPage.Controls.Add(booksControl);
+        booksControl.ManageAuthorsRequested += (_, _) => tabs.SelectedTab = authorsPage;
+        booksControl.ManageCategoriesRequested += (_, _) => tabs.SelectedTab = categoriesPage;
         tabs.TabPages.Add(authorsPage);
+        tabs.TabPages.Add(categoriesPage);
         tabs.TabPages.Add(booksPage);
+        tabs.SelectedIndexChanged += (_, _) =>
+        {
+            if (tabs.SelectedTab == booksPage)
+                booksControl.RefreshLookups();
+        };
 
         Controls.Add(tabs);
         Controls.Add(header);
