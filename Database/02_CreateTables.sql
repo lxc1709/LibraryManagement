@@ -300,3 +300,78 @@ GO
 
 PRINT N'Tao database thanh cong!';
 GO
+
+
+-- =============================================
+-- 13. BANG LICH SU TRA SACH
+-- =============================================
+
+CREATE TABLE LichSuTraSach
+(
+    MaLichSu INT IDENTITY(1,1) PRIMARY KEY,
+
+    MaChiTietPhieuMuon INT NOT NULL,
+
+    SoLuongTra INT NOT NULL,
+
+    NgayTra DATETIME2 NOT NULL
+        DEFAULT SYSDATETIME(),
+
+    SoNgayQuaHan INT NOT NULL,
+
+    CONSTRAINT FK_LichSuTraSach_ChiTietPhieuMuon
+    FOREIGN KEY (MaChiTietPhieuMuon)
+    REFERENCES ChiTietPhieuMuon(MaChiTietPhieuMuon),
+
+    CONSTRAINT CK_LichSuTraSach_SoLuongTra
+    CHECK (SoLuongTra > 0),
+
+    CONSTRAINT CK_LichSuTraSach_SoNgayQuaHan
+    CHECK (SoNgayQuaHan >= 0)
+);
+GO
+
+-- =============================================
+-- CAP NHAT BANG LICH SU TRA SACH
+-- =============================================
+
+IF OBJECT_ID(N'dbo.LichSuTraSach', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.LichSuTraSach
+    (
+        MaLichSu INT IDENTITY(1,1) PRIMARY KEY,
+
+        MaChiTietPhieuMuon INT NOT NULL,
+
+        SoLuongTra INT NOT NULL,
+
+        NgayTra DATETIME2 NOT NULL
+            DEFAULT SYSDATETIME(),
+
+        SoNgayQuaHan INT NOT NULL,
+
+        CONSTRAINT FK_LichSuTraSach_ChiTietPhieuMuon
+        FOREIGN KEY (MaChiTietPhieuMuon)
+        REFERENCES dbo.ChiTietPhieuMuon(MaChiTietPhieuMuon),
+
+        CONSTRAINT CK_LichSuTraSach_SoLuongTra
+        CHECK (SoLuongTra > 0),
+
+        CONSTRAINT CK_LichSuTraSach_SoNgayQuaHan
+        CHECK (SoNgayQuaHan >= 0)
+    );
+
+    PRINT N'Tạo bảng LichSuTraSach thành công!';
+END
+ELSE
+BEGIN
+    PRINT N'Bảng LichSuTraSach đã tồn tại!';
+END;
+GO
+
+-- Kiểm tra cấu trúc bảng
+SELECT *
+FROM INFORMATION_SCHEMA.COLUMNS
+WHERE TABLE_NAME = 'LichSuTraSach'
+ORDER BY ORDINAL_POSITION;
+GO
