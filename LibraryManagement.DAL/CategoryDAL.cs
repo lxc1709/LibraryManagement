@@ -29,6 +29,7 @@ ORDER BY DangHoatDong DESC, TenTheLoai;";
         const string sql = @"
 INSERT INTO TheLoai (TenTheLoai, MoTa, DangHoatDong)
 VALUES (@name, @description, 1);";
+
         ExecuteUniqueNameOperation(sql, Parameters(category));
     }
 
@@ -39,14 +40,46 @@ UPDATE TheLoai
 SET TenTheLoai = @name,
     MoTa = @description
 WHERE MaTheLoai = @id;";
+
         int affected = ExecuteUniqueNameOperation(sql, Parameters(category, includeId: true));
+
         if (affected == 0)
             throw new InvalidOperationException("Không tìm thấy thể loại đã chọn.");
+    }
+
+    public void Delete(int categoryId)
+    {
+        const string sql = @"
+IF NOT EXISTS (SELECT 1 FROM TheLoai WHERE MaTheLoai = @id)
+    THROW 50002, N'Không tìm thấy thể loại đã chọn.', 1;
+
+IF EXISTS (SELECT 1 FROM Sach WHERE MaTheLoai = @id)
+    THROW 50001, N'Không thể xóa thể loại vì đang được sử dụng trong danh sách sách. Hãy ngừng hoạt động thay vì xóa.', 1;
+
+DELETE FROM TheLoai WHERE MaTheLoai = @id;";
+
+        try
+        {
+            ExecuteNonQuery(sql, new[]
+            {
+                new SqlParameter("@id", SqlDbType.Int) { Value = categoryId }
+            });
+        }
+        catch (SqlException ex) when (ex.Number == 547)
+        {
+            throw new InvalidOperationException(
+                "Không thể xóa thể loại vì dữ liệu đang được bảng khác sử dụng. Hãy ngừng hoạt động thay vì xóa.", ex);
+        }
+        catch (SqlException ex) when (ex.Number == 50001 || ex.Number == 50002)
+        {
+            throw new InvalidOperationException(ex.Message, ex);
+        }
     }
 
     public void SetActive(int categoryId, bool isActive)
     {
         const string sql = "UPDATE TheLoai SET DangHoatDong = @active WHERE MaTheLoai = @id;";
+
         int affected = ExecuteNonQuery(sql, new[]
         {
             new SqlParameter("@active", SqlDbType.Bit) { Value = isActive },
@@ -74,7 +107,10 @@ WHERE MaTheLoai = @id;";
         var parameters = new List<SqlParameter>
         {
             new("@name", SqlDbType.NVarChar, 100) { Value = category.CategoryName },
-            new("@description", SqlDbType.NVarChar, 500) { Value = (object?)category.Description ?? DBNull.Value }
+            new("@description", SqlDbType.NVarChar, 500)
+            {
+                Value = (object?)category.Description ?? DBNull.Value
+            }
         };
 
         if (includeId)

@@ -1,4 +1,6 @@
-﻿using System.Data;
+﻿using System;
+using System.Data;
+using System.Windows.Forms;
 using LibraryManagement.BLL;
 using LibraryManagement.Models;
 
@@ -56,13 +58,15 @@ public class CategoryManagementControl : UserControl
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
-            RowCount = 3
+            RowCount = 4
         };
 
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 92));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
+        // Khu vực nhập thông tin
         var fields = new FlowLayoutPanel
         {
             Dock = DockStyle.Fill,
@@ -74,10 +78,13 @@ public class CategoryManagementControl : UserControl
         AddField(fields, "Tên thể loại", _name, 86);
         AddField(fields, "Mô tả", _description, 55);
 
+        // Hàng nút chức năng
         var actions = new FlowLayoutPanel
         {
             Dock = DockStyle.Fill,
-            WrapContents = false
+            AutoScroll = true,
+            WrapContents = false,
+            Padding = new Padding(2)
         };
 
         var addButton = new Button
@@ -89,6 +96,12 @@ public class CategoryManagementControl : UserControl
         var updateButton = new Button
         {
             Text = "Sửa",
+            AutoSize = true
+        };
+
+        var deleteButton = new Button
+        {
+            Text = "Xóa vĩnh viễn",
             AutoSize = true
         };
 
@@ -106,6 +119,7 @@ public class CategoryManagementControl : UserControl
 
         addButton.Click += (_, _) => Save(false);
         updateButton.Click += (_, _) => Save(true);
+        deleteButton.Click += DeleteCategory;
         _toggleButton.Click += ToggleActive;
         clearButton.Click += (_, _) => ClearForm();
         refreshButton.Click += (_, _) => LoadCategories();
@@ -114,20 +128,23 @@ public class CategoryManagementControl : UserControl
         {
             addButton,
             updateButton,
+            deleteButton,
             _toggleButton,
             clearButton,
             refreshButton
         });
 
+        // Hàng tìm kiếm riêng
         var searchBox = new FlowLayoutPanel
         {
             Dock = DockStyle.Fill,
-            WrapContents = false
+            WrapContents = false,
+            Padding = new Padding(2)
         };
 
         searchBox.Controls.Add(new Label
         {
-            Text = "Tìm thể loại",
+            Text = "Tìm thể loại:",
             AutoSize = true,
             Margin = new Padding(4, 8, 6, 4)
         });
@@ -152,24 +169,11 @@ public class CategoryManagementControl : UserControl
             }
         };
 
-        var commandRow = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            ColumnCount = 2
-        };
-
-        commandRow.ColumnStyles.Add(
-            new ColumnStyle(SizeType.Percent, 60));
-
-        commandRow.ColumnStyles.Add(
-            new ColumnStyle(SizeType.Percent, 40));
-
-        commandRow.Controls.Add(actions, 0, 0);
-        commandRow.Controls.Add(searchBox, 1, 0);
-
+        // Ghép giao diện
         layout.Controls.Add(fields, 0, 0);
-        layout.Controls.Add(commandRow, 0, 1);
-        layout.Controls.Add(_grid, 0, 2);
+        layout.Controls.Add(actions, 0, 1);
+        layout.Controls.Add(searchBox, 0, 2);
+        layout.Controls.Add(_grid, 0, 3);
 
         Controls.Add(layout);
 
@@ -240,7 +244,9 @@ public class CategoryManagementControl : UserControl
                 _service.Add(category);
 
             MessageBox.Show(
-                isUpdate ? "Cập nhật thể loại thành công!" : "Thêm thể loại thành công!",
+                isUpdate
+                    ? "Cập nhật thể loại thành công!"
+                    : "Thêm thể loại thành công!",
                 "Thông báo",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information);
@@ -282,11 +288,60 @@ public class CategoryManagementControl : UserControl
             : "Kích hoạt lại";
     }
 
+    private void DeleteCategory(object? sender, EventArgs e)
+    {
+        if (_selectedId <= 0)
+        {
+            MessageBox.Show(
+                "Hãy chọn thể loại cần xóa trong danh sách.",
+                "Thông báo",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Information);
+            return;
+        }
+
+        if (MessageBox.Show(
+            "Bạn có chắc chắn muốn xóa vĩnh viễn thể loại này?\n\n" +
+            "Thao tác không thể hoàn tác. Nếu thể loại đã được sử dụng trong sách, hệ thống sẽ từ chối xóa.",
+            "Xác nhận xóa thể loại",
+            MessageBoxButtons.YesNo,
+            MessageBoxIcon.Warning) != DialogResult.Yes)
+        {
+            return;
+        }
+
+        try
+        {
+            _service.Delete(_selectedId);
+
+            MessageBox.Show(
+                "Xóa thể loại thành công!",
+                "Thông báo",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Information);
+
+            ClearForm();
+            LoadCategories();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(
+                ex.Message,
+                "Không thể xóa thể loại",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Warning);
+        }
+    }
+
     private void ToggleActive(object? sender, EventArgs e)
     {
         if (_selectedId <= 0)
         {
-            MessageBox.Show("Hãy chọn thể loại cần cập nhật.");
+            MessageBox.Show(
+                "Hãy chọn thể loại cần cập nhật.",
+                "Thông báo",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Information);
             return;
         }
 
@@ -299,7 +354,9 @@ public class CategoryManagementControl : UserControl
             "Xác nhận",
             MessageBoxButtons.YesNo,
             MessageBoxIcon.Question) != DialogResult.Yes)
+        {
             return;
+        }
 
         try
         {

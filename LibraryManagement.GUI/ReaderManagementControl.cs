@@ -106,19 +106,25 @@ public class ReaderManagementControl : UserControl
         var addButton = CreateButton("Thêm");
         var updateButton = CreateButton("Sửa");
         var deactivateButton = CreateButton("Ngừng hoạt động");
+        var deleteButton = CreateButton("Xóa vĩnh viễn");
         var clearButton = CreateButton("Làm mới");
         var activateButton = CreateButton("Kích hoạt lại");
-        activateButton.Click += (_, _) => ActivateReader();
 
         addButton.Click += (_, _) => SaveReader(false);
         updateButton.Click += (_, _) => SaveReader(true);
         deactivateButton.Click += (_, _) => DeactivateReader();
+        deleteButton.Click += (_, _) => DeleteReader();
         clearButton.Click += (_, _) => ClearForm();
+        activateButton.Click += (_, _) => ActivateReader();
 
         buttonPanel.Controls.AddRange(new Control[]
         {
-        addButton, updateButton, deactivateButton,
-        activateButton, clearButton
+            addButton,
+            updateButton,
+            deactivateButton,
+            deleteButton,
+            activateButton,
+            clearButton
         });
 
         var searchPanel = new FlowLayoutPanel
@@ -142,6 +148,7 @@ public class ReaderManagementControl : UserControl
         var refreshButton = CreateButton("Tải lại");
 
         searchButton.Click += (_, _) => LoadReaders();
+
         refreshButton.Click += (_, _) =>
         {
             _search.Clear();
@@ -150,7 +157,10 @@ public class ReaderManagementControl : UserControl
 
         searchPanel.Controls.AddRange(new Control[]
         {
-            searchLabel, _search, searchButton, refreshButton
+            searchLabel,
+            _search,
+            searchButton,
+            refreshButton
         });
 
         _grid.CellClick += Grid_CellClick;
@@ -163,11 +173,11 @@ public class ReaderManagementControl : UserControl
     }
 
     private void AddInput(
-    TableLayoutPanel panel,
-    string label,
-    Control input,
-    int column,
-    int row)
+        TableLayoutPanel panel,
+        string label,
+        Control input,
+        int column,
+        int row)
     {
         var labelControl = new Label
         {
@@ -203,22 +213,30 @@ public class ReaderManagementControl : UserControl
         {
             ReaderID = _selectedReaderId,
             FullName = _name.Text.Trim(),
-            DateOfBirth = _dob.Checked ? _dob.Value.Date : null,
+
+            DateOfBirth = _dob.Checked
+                ? _dob.Value.Date
+                : null,
+
             Gender = string.IsNullOrWhiteSpace(_gender.Text)
                 ? null
                 : _gender.Text,
+
             Phone = string.IsNullOrWhiteSpace(_phone.Text)
                 ? null
                 : _phone.Text.Trim(),
+
             Email = string.IsNullOrWhiteSpace(_email.Text)
                 ? null
                 : _email.Text.Trim(),
+
             Address = string.IsNullOrWhiteSpace(_address.Text)
                 ? null
                 : _address.Text.Trim()
         };
     }
 
+    // Thêm và sửa độc giả
     private void SaveReader(bool isUpdate)
     {
         try
@@ -239,6 +257,7 @@ public class ReaderManagementControl : UserControl
             else
             {
                 int newId = _readerService.AddReader(reader);
+
                 MessageBox.Show(
                     $"Thêm độc giả thành công!\nMã độc giả: DG{newId:D4}");
             }
@@ -256,6 +275,7 @@ public class ReaderManagementControl : UserControl
         }
     }
 
+    // Ngừng hoạt động độc giả
     private void DeactivateReader()
     {
         if (_selectedReaderId <= 0)
@@ -288,6 +308,64 @@ public class ReaderManagementControl : UserControl
         }
     }
 
+    // Xóa vĩnh viễn độc giả
+    private void DeleteReader()
+    {
+        if (_selectedReaderId <= 0)
+        {
+            MessageBox.Show("Vui lòng chọn độc giả cần xóa.");
+            return;
+        }
+
+        DialogResult result = MessageBox.Show(
+            "Bạn có chắc chắn muốn xóa vĩnh viễn độc giả này?\n\n" +
+            "Thao tác này không thể hoàn tác.",
+            "Xác nhận xóa độc giả",
+            MessageBoxButtons.YesNo,
+            MessageBoxIcon.Warning);
+
+        if (result != DialogResult.Yes)
+            return;
+
+        try
+        {
+            bool success = _readerService.DeleteReader(_selectedReaderId);
+
+            if (success)
+            {
+                MessageBox.Show(
+                    "Xóa độc giả thành công!",
+                    "Thông báo",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+
+                LoadReaders();
+                ClearForm();
+            }
+            else
+            {
+                MessageBox.Show(
+                    "Không thể xóa độc giả này!\n\n" +
+                    "Nguyên nhân có thể là:\n" +
+                    "- Độc giả đã phát sinh lịch sử mượn sách.\n" +
+                    "- Độc giả đã liên kết với tài khoản.\n\n" +
+                    "Bạn có thể sử dụng chức năng Ngừng hoạt động.",
+                    "Không thể xóa",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(
+                "Không thể xóa độc giả.\n" + ex.Message,
+                "Lỗi",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Error);
+        }
+    }
+
+    // Tải danh sách độc giả
     private void LoadReaders()
     {
         try
@@ -297,6 +375,7 @@ public class ReaderManagementControl : UserControl
                 : _readerService.SearchReaders(_search.Text.Trim());
 
             _grid.DataSource = null;
+
             _grid.DataSource = readers.Select(r => new
             {
                 r.ReaderID,
@@ -308,7 +387,9 @@ public class ReaderManagementControl : UserControl
                 r.Email,
                 r.Address,
                 r.RegisterDate,
-                TrangThai = r.IsActive ? "Đang hoạt động" : "Ngừng hoạt động"
+                TrangThai = r.IsActive
+                    ? "Đang hoạt động"
+                    : "Ngừng hoạt động"
             }).ToList();
 
             _grid.Columns[nameof(Reader.ReaderID)].HeaderText = "Mã hệ thống";
@@ -334,6 +415,7 @@ public class ReaderManagementControl : UserControl
         }
     }
 
+    // Chọn độc giả trên bảng
     private void Grid_CellClick(object? sender, DataGridViewCellEventArgs e)
     {
         if (e.RowIndex < 0)
@@ -349,10 +431,13 @@ public class ReaderManagementControl : UserControl
         _email.Text = row.Cells[nameof(Reader.Email)].Value?.ToString();
         _address.Text = row.Cells[nameof(Reader.Address)].Value?.ToString();
 
-        string gender = row.Cells[nameof(Reader.Gender)].Value?.ToString() ?? "";
+        string gender =
+            row.Cells[nameof(Reader.Gender)].Value?.ToString() ?? "";
+
         _gender.SelectedItem = gender;
 
-        object? birthDate = row.Cells[nameof(Reader.DateOfBirth)].Value;
+        object? birthDate =
+            row.Cells[nameof(Reader.DateOfBirth)].Value;
 
         if (birthDate != null && birthDate != DBNull.Value)
         {
@@ -365,6 +450,7 @@ public class ReaderManagementControl : UserControl
         }
     }
 
+    // Làm mới biểu mẫu
     private void ClearForm()
     {
         _selectedReaderId = 0;
@@ -380,6 +466,7 @@ public class ReaderManagementControl : UserControl
         _grid.ClearSelection();
     }
 
+    // Kích hoạt lại độc giả
     private void ActivateReader()
     {
         if (_selectedReaderId <= 0)

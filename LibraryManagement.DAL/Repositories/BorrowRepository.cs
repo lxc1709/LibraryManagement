@@ -1,5 +1,4 @@
-﻿
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Data;
 using Microsoft.Data.SqlClient;
@@ -65,30 +64,36 @@ namespace LibraryManagement.DAL.Repositories
             List<BorrowDetail> details)
         {
             if (readerID <= 0 || accountID <= 0)
-                throw new ArgumentException("Thông tin độc giả hoặc tài khoản không hợp lệ.");
+                throw new ArgumentException(
+                    "Thông tin độc giả hoặc tài khoản không hợp lệ.");
 
             if (dueDate.Date < DateTime.Today)
-                throw new ArgumentException("Hạn trả không được trước ngày mượn.");
+                throw new ArgumentException(
+                    "Hạn trả không được trước ngày mượn.");
 
             if (details == null || details.Count == 0)
-                throw new ArgumentException("Phiếu mượn phải có ít nhất một cuốn sách.");
+                throw new ArgumentException(
+                    "Phiếu mượn phải có ít nhất một cuốn sách.");
 
             HashSet<int> bookIDs = new HashSet<int>();
 
             foreach (BorrowDetail detail in details)
             {
                 if (detail.BookID <= 0 || detail.Quantity <= 0)
-                    throw new ArgumentException("Mã sách hoặc số lượng không hợp lệ.");
+                    throw new ArgumentException(
+                        "Mã sách hoặc số lượng không hợp lệ.");
 
                 if (!bookIDs.Add(detail.BookID))
-                    throw new ArgumentException("Không được thêm trùng một cuốn sách trong phiếu.");
+                    throw new ArgumentException(
+                        "Không được thêm trùng một cuốn sách trong phiếu.");
             }
 
-            using (SqlConnection connection = CreateConnection())  
+            using (SqlConnection connection = CreateConnection())
             {
                 connection.Open();
 
-                using (SqlTransaction transaction = connection.BeginTransaction(IsolationLevel.Serializable))
+                using (SqlTransaction transaction =
+                    connection.BeginTransaction(IsolationLevel.Serializable))
                 {
                     try
                     {
@@ -106,15 +111,16 @@ namespace LibraryManagement.DAL.Repositories
                                 .Value = readerID;
 
                             if (Convert.ToInt32(command.ExecuteScalar()) == 0)
-                                throw new Exception("Độc giả không tồn tại hoặc đã ngừng hoạt động.");
+                                throw new Exception(
+                                    "Độc giả không tồn tại hoặc đã ngừng hoạt động.");
                         }
-                        // Kiểm tra tài khoản đang hoạt động
+
                         // Kiểm tra tài khoản và quyền lập phiếu mượn
                         string checkAccount = @"
                             SELECT VaiTro
                             FROM TaiKhoan
                             WHERE MaTaiKhoan = @MaTaiKhoan
-                            AND DangHoatDong = 1";
+                              AND DangHoatDong = 1";
 
                         using (SqlCommand command = new SqlCommand(
                             checkAccount, connection, transaction))
@@ -134,6 +140,7 @@ namespace LibraryManagement.DAL.Repositories
                                 throw new Exception(
                                     "Tài khoản không có quyền lập phiếu mượn.");
                         }
+
                         // Tạo phiếu mượn
                         string insertBorrow = @"
                             INSERT INTO PhieuMuon
@@ -225,17 +232,19 @@ namespace LibraryManagement.DAL.Repositories
             }
         }
 
-        // 4. Trả sách (hỗ trợ trả từng phần)
+        // 4. Trả sách và lưu lịch sử trả sách
         public bool ReturnBook(int borrowDetailID, int returnQuantity)
         {
             if (borrowDetailID <= 0 || returnQuantity <= 0)
-                throw new ArgumentException("Thông tin trả sách không hợp lệ.");
+                throw new ArgumentException(
+                    "Thông tin trả sách không hợp lệ.");
 
             using (SqlConnection connection = CreateConnection())
             {
                 connection.Open();
 
-                using (SqlTransaction transaction = connection.BeginTransaction(IsolationLevel.Serializable))
+                using (SqlTransaction transaction =
+                    connection.BeginTransaction(IsolationLevel.Serializable))
                 {
                     try
                     {
@@ -264,24 +273,80 @@ namespace LibraryManagement.DAL.Repositories
                             using (SqlDataReader reader = command.ExecuteReader())
                             {
                                 if (!reader.Read())
-                                    throw new Exception("Không tìm thấy chi tiết phiếu mượn.");
+                                    throw new Exception(
+                                        "Không tìm thấy chi tiết phiếu mượn.");
 
                                 borrowID = Convert.ToInt32(reader["MaPhieuMuon"]);
                                 bookID = Convert.ToInt32(reader["MaSach"]);
                                 quantity = Convert.ToInt32(reader["SoLuong"]);
-                                returnedQuantity = Convert.ToInt32(reader["SoLuongDaTra"]);
-                                borrowStatus = Convert.ToString(reader["TrangThaiPhieu"]) ?? "";
+                                returnedQuantity =
+                                    Convert.ToInt32(reader["SoLuongDaTra"]);
+
+                                borrowStatus =
+                                    Convert.ToString(reader["TrangThaiPhieu"]) ?? "";
                             }
                         }
 
-                        if (borrowStatus == "Đã hủy" || borrowStatus == "Đã trả")
-                            throw new Exception("Phiếu mượn không còn hiệu lực.");
+                        if (borrowStatus == "Đã hủy" ||
+                            borrowStatus == "Đã trả")
+                        {
+                            throw new Exception(
+                                "Phiếu mượn không còn hiệu lực.");
+                        }
 
                         if (returnQuantity > quantity - returnedQuantity)
-                            throw new Exception("Số lượng trả vượt quá số sách chưa trả.");
+                        {
+                            throw new Exception(
+                                "Số lượng trả vượt quá số sách chưa trả.");
+                        }
+
+                        // Ghi lịch sử trả sách
+                        // Mỗi lần trả sẽ tạo một bản ghi riêng.
+                        // Trả đúng hạn: SoNgayQuaHan = 0.
+                        // Trả quá hạn: lưu số ngày quá hạn tại ngày trả.
+                        string insertHistory = @"
+                            INSERT INTO LichSuTraSach
+                            (
+                                MaChiTietPhieuMuon,
+                                SoLuongTra,
+                                NgayTra,
+                                SoNgayQuaHan
+                            )
+                            SELECT
+                                ct.MaChiTietPhieuMuon,
+                                @SoLuongTra,
+                                SYSDATETIME(),
+                                CASE
+                                    WHEN CAST(GETDATE() AS DATE) > pm.HanTra
+                                    THEN DATEDIFF(
+                                        DAY,
+                                        pm.HanTra,
+                                        CAST(GETDATE() AS DATE)
+                                    )
+                                    ELSE 0
+                                END
+                            FROM ChiTietPhieuMuon ct
+                            INNER JOIN PhieuMuon pm
+                                ON ct.MaPhieuMuon = pm.MaPhieuMuon
+                            WHERE ct.MaChiTietPhieuMuon = @MaChiTiet";
+
+                        using (SqlCommand command = new SqlCommand(
+                            insertHistory, connection, transaction))
+                        {
+                            command.Parameters.Add("@SoLuongTra", SqlDbType.Int)
+                                .Value = returnQuantity;
+
+                            command.Parameters.Add("@MaChiTiet", SqlDbType.Int)
+                                .Value = borrowDetailID;
+
+                            if (command.ExecuteNonQuery() != 1)
+                                throw new Exception(
+                                    "Không thể ghi lịch sử trả sách.");
+                        }
 
                         // Cập nhật số lượng đã trả
-                        int newReturnedQuantity = returnedQuantity + returnQuantity;
+                        int newReturnedQuantity =
+                            returnedQuantity + returnQuantity;
 
                         string updateDetail = @"
                             UPDATE ChiTietPhieuMuon
@@ -302,7 +367,9 @@ namespace LibraryManagement.DAL.Repositories
                             command.Parameters.Add("@MaChiTiet", SqlDbType.Int)
                                 .Value = borrowDetailID;
 
-                            command.ExecuteNonQuery();
+                            if (command.ExecuteNonQuery() != 1)
+                                throw new Exception(
+                                    "Không thể cập nhật chi tiết phiếu mượn.");
                         }
 
                         // Cộng lại số lượng sách trong kho
@@ -320,10 +387,12 @@ namespace LibraryManagement.DAL.Repositories
                             command.Parameters.Add("@MaSach", SqlDbType.Int)
                                 .Value = bookID;
 
-                            command.ExecuteNonQuery();
+                            if (command.ExecuteNonQuery() != 1)
+                                throw new Exception(
+                                    "Không thể cập nhật số lượng sách trong kho.");
                         }
 
-                        // Kiểm tra tất cả sách trong phiếu đã được trả chưa
+                        // Cập nhật trạng thái phiếu mượn
                         string updateBorrow = @"
                             UPDATE PhieuMuon
                             SET TrangThai = CASE
@@ -365,13 +434,15 @@ namespace LibraryManagement.DAL.Repositories
         public bool CancelBorrow(int borrowID)
         {
             if (borrowID <= 0)
-                throw new ArgumentException("Mã phiếu mượn không hợp lệ.");
+                throw new ArgumentException(
+                    "Mã phiếu mượn không hợp lệ.");
 
             using (SqlConnection connection = CreateConnection())
             {
                 connection.Open();
 
-                using (SqlTransaction transaction = connection.BeginTransaction(IsolationLevel.Serializable))
+                using (SqlTransaction transaction =
+                    connection.BeginTransaction(IsolationLevel.Serializable))
                 {
                     try
                     {
@@ -389,7 +460,8 @@ namespace LibraryManagement.DAL.Repositories
                                 .Value = borrowID;
 
                             if (Convert.ToInt32(command.ExecuteScalar()) == 0)
-                                throw new Exception("Phiếu mượn không tồn tại hoặc không thể hủy.");
+                                throw new Exception(
+                                    "Phiếu mượn không tồn tại hoặc không thể hủy.");
                         }
 
                         // Không cho hủy nếu đã trả một phần hoặc toàn bộ
@@ -406,7 +478,8 @@ namespace LibraryManagement.DAL.Repositories
                                 .Value = borrowID;
 
                             if (Convert.ToInt32(command.ExecuteScalar()) > 0)
-                                throw new Exception("Không thể hủy phiếu vì đã có sách được trả.");
+                                throw new Exception(
+                                    "Không thể hủy phiếu vì đã có sách được trả.");
                         }
 
                         // Hoàn lại số lượng sách trong kho
@@ -488,7 +561,8 @@ namespace LibraryManagement.DAL.Repositories
         {
             return new BorrowDetail
             {
-                BorrowDetailID = Convert.ToInt32(row["MaChiTietPhieuMuon"]),
+                BorrowDetailID =
+                    Convert.ToInt32(row["MaChiTietPhieuMuon"]),
                 BorrowID = Convert.ToInt32(row["MaPhieuMuon"]),
                 BookID = Convert.ToInt32(row["MaSach"]),
                 Quantity = Convert.ToInt32(row["SoLuong"]),

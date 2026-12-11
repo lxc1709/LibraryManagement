@@ -1,5 +1,4 @@
-﻿
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Data;
 using Microsoft.Data.SqlClient;
@@ -178,7 +177,7 @@ namespace LibraryManagement.DAL.Repositories
             return ExecuteNonQuery(query, parameters) > 0;
         }
 
-        // 5. Ngừng hoạt động độc giả (xóa mềm)
+        // 5. Ngừng hoạt động độc giả
         public bool Deactivate(int readerID)
         {
             string query = @"
@@ -196,46 +195,87 @@ namespace LibraryManagement.DAL.Repositories
 
             return ExecuteNonQuery(query, parameters) > 0;
         }
-        // Kích hoạt lại độc giả
+
+        // 6. Kích hoạt lại độc giả
         public bool Activate(int readerID)
         {
             string query = @"
-        UPDATE DocGia
-        SET DangHoatDong = 1
-        WHERE MaDocGia = @MaDocGia";
+                UPDATE DocGia
+                SET DangHoatDong = 1
+                WHERE MaDocGia = @MaDocGia";
 
             SqlParameter[] parameters =
             {
-        new SqlParameter("@MaDocGia", SqlDbType.Int)
-        {
-            Value = readerID
-        }
-    };
+                new SqlParameter("@MaDocGia", SqlDbType.Int)
+                {
+                    Value = readerID
+                }
+            };
 
             return ExecuteNonQuery(query, parameters) > 0;
         }
-        // 6. Chuyển dữ liệu từ DataRow sang Reader
+
+        // 7. Xóa vĩnh viễn độc giả
+        // Chỉ xóa nếu chưa có phiếu mượn và chưa liên kết tài khoản
+        public bool Delete(int readerID)
+        {
+            string query = @"
+                DELETE FROM DocGia
+                WHERE MaDocGia = @MaDocGia
+
+                AND NOT EXISTS
+                (
+                    SELECT 1
+                    FROM PhieuMuon
+                    WHERE PhieuMuon.MaDocGia = DocGia.MaDocGia
+                )
+
+                AND NOT EXISTS
+                (
+                    SELECT 1
+                    FROM TaiKhoan
+                    WHERE TaiKhoan.MaDocGia = DocGia.MaDocGia
+                )";
+
+            SqlParameter[] parameters =
+            {
+                new SqlParameter("@MaDocGia", SqlDbType.Int)
+                {
+                    Value = readerID
+                }
+            };
+
+            return ExecuteNonQuery(query, parameters) > 0;
+        }
+
+        // 8. Chuyển dữ liệu từ DataRow sang Reader
         private Reader MapReader(DataRow row)
         {
             return new Reader
             {
                 ReaderID = Convert.ToInt32(row["MaDocGia"]),
                 FullName = Convert.ToString(row["HoTen"]) ?? "",
+
                 DateOfBirth = row["NgaySinh"] == DBNull.Value
                     ? null
                     : Convert.ToDateTime(row["NgaySinh"]),
+
                 Gender = row["GioiTinh"] == DBNull.Value
                     ? null
                     : Convert.ToString(row["GioiTinh"]),
+
                 Phone = row["SoDienThoai"] == DBNull.Value
                     ? null
                     : Convert.ToString(row["SoDienThoai"]),
+
                 Address = row["DiaChi"] == DBNull.Value
                     ? null
                     : Convert.ToString(row["DiaChi"]),
+
                 Email = row["Email"] == DBNull.Value
                     ? null
                     : Convert.ToString(row["Email"]),
+
                 RegisterDate = Convert.ToDateTime(row["NgayDangKy"]),
                 IsActive = Convert.ToBoolean(row["DangHoatDong"])
             };

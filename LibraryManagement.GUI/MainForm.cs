@@ -15,10 +15,12 @@ public class MainForm : Form
 
     private readonly AuthorManagementControl _authorsControl;
     private readonly CategoryManagementControl _categoriesControl;
+    private readonly PublisherManagementControl _publishersControl;
     private readonly BookManagementControl _booksControl;
     private readonly ReaderManagementControl _readersControl;
     private readonly BorrowManagementControl _borrowControl;
     private readonly BorrowListControl _borrowListControl;
+    private readonly OverdueReaderControl _overdueReaderControl;
 
     private static readonly Color Navy = Color.FromArgb(25, 43, 75);
     private static readonly Color NavyLight = Color.FromArgb(35, 56, 91);
@@ -37,16 +39,20 @@ public class MainForm : Form
         BackColor = Background;
         Font = new Font("Segoe UI", 9F);
 
-        // Khởi tạo các màn hình hiện có, giữ nguyên kết nối BLL/DAL.
         _authorsControl = new AuthorManagementControl();
         _categoriesControl = new CategoryManagementControl();
+        _publishersControl = new PublisherManagementControl();
         _booksControl = new BookManagementControl();
         _readersControl = new ReaderManagementControl();
         _borrowControl = new BorrowManagementControl(_currentAccount.AccountID);
         _borrowListControl = new BorrowListControl();
+        _overdueReaderControl = new OverdueReaderControl();
 
-        _booksControl.ManageAuthorsRequested += (_, _) => ShowPage(_authorsControl, "Quản lý tác giả");
-        _booksControl.ManageCategoriesRequested += (_, _) => ShowPage(_categoriesControl, "Quản lý thể loại");
+        _booksControl.ManageAuthorsRequested += (_, _) =>
+            ShowPage(_authorsControl, "Quản lý tác giả");
+
+        _booksControl.ManageCategoriesRequested += (_, _) =>
+            ShowPage(_categoriesControl, "Quản lý thể loại");
 
         BuildLayout();
         ShowDashboard();
@@ -64,6 +70,7 @@ public class MainForm : Form
             Height = 112,
             BackColor = Navy
         };
+
         brand.Controls.Add(new Label
         {
             Text = "LIBRARY",
@@ -72,6 +79,7 @@ public class MainForm : Form
             Location = new Point(22, 20),
             AutoSize = true
         });
+
         brand.Controls.Add(new Label
         {
             Text = "MANAGEMENT SYSTEM",
@@ -80,6 +88,7 @@ public class MainForm : Form
             Location = new Point(25, 62),
             AutoSize = true
         });
+
         _sidebar.Controls.Add(brand);
 
         var menuTitle = new Label
@@ -90,23 +99,42 @@ public class MainForm : Form
             Location = new Point(20, 123),
             AutoSize = true
         };
+
         _sidebar.Controls.Add(menuTitle);
 
         AddMenu("▦   Tổng quan", 151, ShowDashboard);
-        AddMenu("✎   Quản lý tác giả", 198, () => ShowPage(_authorsControl, "Quản lý tác giả"));
-        AddMenu("▤   Quản lý thể loại", 245, () => ShowPage(_categoriesControl, "Quản lý thể loại"));
-        AddMenu("▣   Quản lý sách", 292, () =>
+
+        AddMenu("✎   Quản lý tác giả", 198, () =>
+            ShowPage(_authorsControl, "Quản lý tác giả"));
+
+        AddMenu("▤   Quản lý thể loại", 245, () =>
+            ShowPage(_categoriesControl, "Quản lý thể loại"));
+
+        AddMenu("▧   Quản lý nhà xuất bản", 292, () =>
+            ShowPage(_publishersControl, "Quản lý nhà xuất bản"));
+
+        AddMenu("▣   Quản lý sách", 339, () =>
         {
             _booksControl.RefreshLookups();
             ShowPage(_booksControl, "Quản lý sách");
         });
-        AddMenu("♙   Quản lý độc giả", 339, () => ShowPage(_readersControl, "Quản lý độc giả"));
-        AddMenu("⇄   Lập phiếu mượn", 386, () =>
+
+        AddMenu("♙   Quản lý độc giả", 386, () =>
+            ShowPage(_readersControl, "Quản lý độc giả"));
+
+        AddMenu("⚠   Độc giả quá hạn", 433, () =>
+        {
+            _overdueReaderControl.LoadData();
+            ShowPage(_overdueReaderControl, "Độc giả quá hạn");
+        });
+
+        AddMenu("⇄   Lập phiếu mượn", 480, () =>
         {
             _borrowControl.RefreshData();
             ShowPage(_borrowControl, "Lập phiếu mượn");
         });
-        AddMenu("↩   Quản lý mượn - trả", 433, () =>
+
+        AddMenu("↩   Quản lý mượn - trả", 527, () =>
         {
             _borrowListControl.LoadData();
             ShowPage(_borrowListControl, "Quản lý phiếu mượn và trả sách");
@@ -124,6 +152,7 @@ public class MainForm : Form
             Padding = new Padding(18, 0, 0, 0),
             Cursor = Cursors.Hand
         };
+
         exitButton.FlatAppearance.BorderSize = 0;
         exitButton.Click += (_, _) => Close();
         _sidebar.Controls.Add(exitButton);
@@ -152,7 +181,9 @@ public class MainForm : Form
             Anchor = AnchorStyles.Top | AnchorStyles.Right,
             Location = new Point(720, 25)
         };
+
         topBar.Controls.Add(accountLabel);
+
         topBar.Resize += (_, _) =>
         {
             accountLabel.Left = topBar.ClientSize.Width - accountLabel.Width - 24;
@@ -175,9 +206,11 @@ public class MainForm : Form
             Location = new Point(850, 17),
             Cursor = Cursors.Hand
         };
+
         checkButton.FlatAppearance.BorderSize = 0;
         checkButton.Click += CheckConnection;
         topBar.Controls.Add(checkButton);
+
         topBar.Resize += (_, _) =>
         {
             checkButton.Left = topBar.ClientSize.Width - checkButton.Width - 22;
@@ -190,6 +223,7 @@ public class MainForm : Form
             Height = 30,
             BackColor = Color.White
         };
+
         statusBar.Controls.Add(_connectionStatus);
 
         _pageHost.Dock = DockStyle.Fill;
@@ -217,8 +251,10 @@ public class MainForm : Form
             Font = new Font("Segoe UI", 9F),
             Cursor = Cursors.Hand
         };
+
         button.FlatAppearance.BorderSize = 0;
         button.FlatAppearance.MouseOverBackColor = NavyLight;
+
         button.Click += (_, _) =>
         {
             if (_selectedButton != null)
@@ -228,6 +264,7 @@ public class MainForm : Form
             button.BackColor = Blue;
             action();
         };
+
         _sidebar.Controls.Add(button);
 
         if (text.Contains("Tổng quan"))
@@ -259,6 +296,7 @@ public class MainForm : Form
             BackColor = Color.White,
             Padding = new Padding(24)
         };
+
         welcomeCard.Controls.Add(new Label
         {
             Text = $"Xin chào, {_currentAccount.Username}!",
@@ -267,6 +305,7 @@ public class MainForm : Form
             ForeColor = Navy,
             Location = new Point(24, 25)
         });
+
         welcomeCard.Controls.Add(new Label
         {
             Text = "Chào mừng bạn đến với hệ thống quản lý thư viện.",
@@ -275,9 +314,10 @@ public class MainForm : Form
             ForeColor = Color.Gray,
             Location = new Point(27, 68)
         });
+
         welcomeCard.Controls.Add(new Label
         {
-            Text = "Sử dụng danh mục bên trái để quản lý dữ liệu sách, độc giả và hoạt động mượn - trả.",
+            Text = "Sử dụng danh mục bên trái để quản lý dữ liệu thư viện.",
             AutoSize = true,
             Font = new Font("Segoe UI", 9F),
             ForeColor = TextColor,
@@ -291,6 +331,7 @@ public class MainForm : Form
             BackColor = Color.White,
             Margin = new Padding(0, 18, 0, 0)
         };
+
         infoPanel.Controls.Add(new Label
         {
             Text = "CÁC CHỨC NĂNG CHÍNH",
@@ -299,9 +340,18 @@ public class MainForm : Form
             ForeColor = Navy,
             Location = new Point(24, 20)
         });
-        infoPanel.Controls.Add(CreateInfoLabel("01", "Quản lý danh mục", "Tác giả, thể loại, sách và độc giả.", 58));
-        infoPanel.Controls.Add(CreateInfoLabel("02", "Quản lý mượn sách", "Tạo phiếu mượn và theo dõi chi tiết phiếu.", 98));
-        infoPanel.Controls.Add(CreateInfoLabel("03", "Theo dõi trả sách", "Ghi nhận trả sách, hủy phiếu và cập nhật tồn kho.", 138));
+
+        infoPanel.Controls.Add(CreateInfoLabel(
+            "01", "Quản lý danh mục",
+            "Tác giả, thể loại, nhà xuất bản, sách và độc giả.", 58));
+
+        infoPanel.Controls.Add(CreateInfoLabel(
+            "02", "Quản lý mượn sách",
+            "Tạo phiếu mượn và theo dõi chi tiết phiếu.", 98));
+
+        infoPanel.Controls.Add(CreateInfoLabel(
+            "03", "Theo dõi trả sách",
+            "Ghi nhận trả sách, hủy phiếu và cập nhật tồn kho.", 138));
 
         var note = new Label
         {
@@ -316,12 +366,14 @@ public class MainForm : Form
         dashboard.Controls.Add(note);
         dashboard.Controls.Add(infoPanel);
         dashboard.Controls.Add(welcomeCard);
+
         _pageHost.Controls.Add(dashboard);
     }
 
-    private static Label CreateInfoLabel(string number, string title, string description, int top)
+    private static Label CreateInfoLabel(
+        string number, string title, string description, int top)
     {
-        var label = new Label
+        return new Label
         {
             Text = $"{number}     {title}     —     {description}",
             AutoSize = true,
@@ -329,13 +381,13 @@ public class MainForm : Form
             Font = new Font("Segoe UI", 9.5F),
             ForeColor = TextColor
         };
-        return label;
     }
 
     private void ShowPage(UserControl page, string title)
     {
         _pageTitle.Text = title;
         _pageHost.Controls.Clear();
+
         page.Dock = DockStyle.Fill;
         _pageHost.Controls.Add(page);
         page.BringToFront();
@@ -349,10 +401,13 @@ public class MainForm : Form
         try
         {
             bool connected = await new ConnectionService().TestConnectionAsync();
+
             _connectionStatus.Text = connected
                 ? "CSDL: kết nối thành công"
                 : "CSDL: thất bại; kiểm tra chuỗi kết nối và SQL Server";
-            _connectionStatus.ForeColor = connected ? Color.ForestGreen : Color.Firebrick;
+
+            _connectionStatus.ForeColor =
+                connected ? Color.ForestGreen : Color.Firebrick;
         }
         catch (Exception ex)
         {

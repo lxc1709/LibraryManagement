@@ -1,4 +1,9 @@
-﻿using LibraryManagement.BLL.Services;
+﻿using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Linq;
+using System.Windows.Forms;
+using LibraryManagement.BLL.Services;
 using LibraryManagement.Models;
 
 namespace LibraryManagement.GUI;
@@ -8,10 +13,12 @@ public class BorrowListControl : UserControl
     private readonly BorrowService _borrowService = new();
     private readonly ReaderService _readerService = new();
     private readonly BookService _bookService = new();
+    private readonly ReturnHistoryService _historyService = new();
 
     private readonly TextBox _searchBox = new();
     private readonly DataGridView _borrowGrid = new();
     private readonly DataGridView _detailGrid = new();
+    private readonly ComboBox _statusFilter = new();
 
     private readonly NumericUpDown _returnQuantity = new()
     {
@@ -24,8 +31,7 @@ public class BorrowListControl : UserControl
     private readonly Label _borrowCountLabel = new()
     {
         AutoSize = true,
-        Text = "Tổng số phiếu: 0",
-        Margin = new Padding(8, 8, 8, 4)
+        Text = "Tổng số phiếu: 0"
     };
 
     private List<BorrowRow> _allBorrows = new();
@@ -33,7 +39,6 @@ public class BorrowListControl : UserControl
     public BorrowListControl()
     {
         Dock = DockStyle.Fill;
-
         BuildInterface();
         LoadData();
     }
@@ -44,32 +49,37 @@ public class BorrowListControl : UserControl
         {
             Text = "QUẢN LÝ PHIẾU MƯỢN",
             Font = new Font("Segoe UI", 15, FontStyle.Bold),
-            Dock = DockStyle.Fill,
+            Dock = DockStyle.Top,
+            Height = 42,
             TextAlign = ContentAlignment.MiddleLeft
         };
 
         var searchPanel = new FlowLayoutPanel
         {
-            Dock = DockStyle.Fill,
+            Dock = DockStyle.Top,
+            Height = 48,
             Padding = new Padding(5),
             WrapContents = false
         };
 
-        var searchLabel = new Label
-        {
-            Text = "Tìm kiếm:",
-            AutoSize = true,
-            Margin = new Padding(4, 8, 4, 4)
-        };
-
-        _searchBox.Width = 260;
+        _searchBox.Width = 220;
         _searchBox.Margin = new Padding(4);
 
         var searchButton = CreateButton("Tìm kiếm");
         var refreshButton = CreateButton("Tải lại");
 
+        _statusFilter.Width = 150;
+        _statusFilter.DropDownStyle = ComboBoxStyle.DropDownList;
+        _statusFilter.Items.AddRange(new object[]
+        {
+            "Tất cả phiếu",
+            "Chỉ phiếu quá hạn"
+        });
+        _statusFilter.SelectedIndex = 0;
+
         searchButton.Click += (_, _) => SearchBorrows();
         refreshButton.Click += (_, _) => LoadData();
+        _statusFilter.SelectedIndexChanged += (_, _) => SearchBorrows();
 
         _searchBox.KeyDown += (_, e) =>
         {
@@ -80,10 +90,17 @@ public class BorrowListControl : UserControl
             }
         };
 
-        searchPanel.Controls.Add(searchLabel);
+        searchPanel.Controls.Add(new Label
+        {
+            Text = "Tìm kiếm:",
+            AutoSize = true,
+            Margin = new Padding(4, 8, 4, 4)
+        });
+
         searchPanel.Controls.Add(_searchBox);
         searchPanel.Controls.Add(searchButton);
         searchPanel.Controls.Add(refreshButton);
+        searchPanel.Controls.Add(_statusFilter);
         searchPanel.Controls.Add(_borrowCountLabel);
 
         ConfigureGrid(_borrowGrid);
@@ -100,6 +117,9 @@ public class BorrowListControl : UserControl
 
         _borrowGrid.Columns.Add(CreateColumn(
             nameof(BorrowRow.DueDate), "Hạn trả"));
+
+        _borrowGrid.Columns.Add(CreateColumn(
+            nameof(BorrowRow.OverdueDays), "Số ngày quá hạn"));
 
         _borrowGrid.Columns.Add(CreateColumn(
             nameof(BorrowRow.Status), "Trạng thái"));
@@ -122,135 +142,83 @@ public class BorrowListControl : UserControl
         _detailGrid.Columns.Add(CreateColumn(
             nameof(BorrowDetailRow.Status), "Trạng thái"));
 
-        _borrowGrid.SelectionChanged += (_, _) =>
-            LoadSelectedDetails();
+        _borrowGrid.SelectionChanged += (_, _) => LoadSelectedDetails();
 
-        // Tiêu đề danh sách phiếu mượn
-        var borrowTitle = CreateSectionTitle(
-            "DANH SÁCH PHIẾU MƯỢN");
+        var borrowTitle = CreateSectionTitle("DANH SÁCH PHIẾU MƯỢN");
+        var detailTitle = CreateSectionTitle("CHI TIẾT PHIẾU MƯỢN");
 
-        // Tiêu đề chi tiết phiếu
-        var detailTitle = CreateSectionTitle(
-            "CHI TIẾT PHIẾU MƯỢN");
-
-        // Khu vực trả sách và hủy phiếu
         var returnPanel = new FlowLayoutPanel
         {
-            Dock = DockStyle.Fill,
+            Dock = DockStyle.Bottom,
+            Height = 45,
             Padding = new Padding(5),
             WrapContents = false
         };
 
-        var quantityLabel = new Label
+        var returnButton = CreateButton("Trả sách");
+        var cancelButton = CreateButton("Hủy phiếu");
+        var historyButton = CreateButton("Lịch sử trả sách");
+
+        historyButton.Width = 145;
+
+        returnButton.Click += (_, _) => ReturnBook();
+        cancelButton.Click += (_, _) => CancelBorrow();
+        historyButton.Click += (_, _) => ShowReturnHistory();
+
+        returnPanel.Controls.Add(new Label
         {
             Text = "Số lượng trả:",
             AutoSize = true,
             Margin = new Padding(4, 8, 4, 4)
-        };
+        });
 
-        var returnButton = CreateButton("Trả sách");
-        var cancelButton = CreateButton("Hủy phiếu");
-
-        returnButton.Click += (_, _) => ReturnBook();
-        cancelButton.Click += (_, _) => CancelBorrow();
-
-        returnPanel.Controls.Add(quantityLabel);
         returnPanel.Controls.Add(_returnQuantity);
         returnPanel.Controls.Add(returnButton);
         returnPanel.Controls.Add(cancelButton);
+        returnPanel.Controls.Add(historyButton);
 
-        // Bảng bố cục khu vực danh sách phiếu
-        var borrowPanel = new TableLayoutPanel
+        var borrowPanel = new Panel
+        {
+            Dock = DockStyle.Fill,
+            Padding = new Padding(0, 0, 0, 8)
+        };
+
+        borrowPanel.Controls.Add(_borrowGrid);
+        borrowPanel.Controls.Add(borrowTitle);
+
+        var detailPanel = new Panel
+        {
+            Dock = DockStyle.Fill
+        };
+
+        detailPanel.Controls.Add(_detailGrid);
+        detailPanel.Controls.Add(returnPanel);
+        detailPanel.Controls.Add(detailTitle);
+
+        var contentLayout = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
             RowCount = 2,
-            Padding = new Padding(3)
+            Margin = new Padding(0),
+            Padding = new Padding(0)
         };
 
-        borrowPanel.ColumnStyles.Add(
+        contentLayout.ColumnStyles.Add(
             new ColumnStyle(SizeType.Percent, 100));
 
-        borrowPanel.RowStyles.Add(
-            new RowStyle(SizeType.Absolute, 32));
+        contentLayout.RowStyles.Add(
+            new RowStyle(SizeType.Percent, 48));
 
-        borrowPanel.RowStyles.Add(
-            new RowStyle(SizeType.Percent, 100));
+        contentLayout.RowStyles.Add(
+            new RowStyle(SizeType.Percent, 52));
 
-        borrowPanel.Controls.Add(borrowTitle, 0, 0);
-        borrowPanel.Controls.Add(_borrowGrid, 0, 1);
+        contentLayout.Controls.Add(borrowPanel, 0, 0);
+        contentLayout.Controls.Add(detailPanel, 0, 1);
 
-        // Bảng bố cục khu vực chi tiết phiếu
-        var detailPanel = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            ColumnCount = 1,
-            RowCount = 3,
-            Padding = new Padding(3)
-        };
-
-        detailPanel.ColumnStyles.Add(
-            new ColumnStyle(SizeType.Percent, 100));
-
-        detailPanel.RowStyles.Add(
-            new RowStyle(SizeType.Absolute, 32));
-
-        detailPanel.RowStyles.Add(
-            new RowStyle(SizeType.Percent, 100));
-
-        detailPanel.RowStyles.Add(
-            new RowStyle(SizeType.Absolute, 50));
-
-        detailPanel.Controls.Add(detailTitle, 0, 0);
-        detailPanel.Controls.Add(_detailGrid, 0, 1);
-        detailPanel.Controls.Add(returnPanel, 0, 2);
-
-        // Khu vực chính gồm danh sách và chi tiết
-        var contentPanel = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            ColumnCount = 1,
-            RowCount = 2,
-            Padding = new Padding(3)
-        };
-
-        contentPanel.ColumnStyles.Add(
-            new ColumnStyle(SizeType.Percent, 100));
-
-        contentPanel.RowStyles.Add(
-            new RowStyle(SizeType.Percent, 50));
-
-        contentPanel.RowStyles.Add(
-            new RowStyle(SizeType.Percent, 50));
-
-        contentPanel.Controls.Add(borrowPanel, 0, 0);
-        contentPanel.Controls.Add(detailPanel, 0, 1);
-
-        // Bố cục tổng thể
-        var rootPanel = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            ColumnCount = 1,
-            RowCount = 3
-        };
-
-        rootPanel.ColumnStyles.Add(
-            new ColumnStyle(SizeType.Percent, 100));
-
-        rootPanel.RowStyles.Add(
-            new RowStyle(SizeType.Absolute, 45));
-
-        rootPanel.RowStyles.Add(
-            new RowStyle(SizeType.Absolute, 48));
-
-        rootPanel.RowStyles.Add(
-            new RowStyle(SizeType.Percent, 100));
-
-        rootPanel.Controls.Add(title, 0, 0);
-        rootPanel.Controls.Add(searchPanel, 0, 1);
-        rootPanel.Controls.Add(contentPanel, 0, 2);
-
-        Controls.Add(rootPanel);
+        Controls.Add(contentLayout);
+        Controls.Add(searchPanel);
+        Controls.Add(title);
     }
 
     private Label CreateSectionTitle(string text)
@@ -259,7 +227,8 @@ public class BorrowListControl : UserControl
         {
             Text = text,
             Font = new Font("Segoe UI", 10, FontStyle.Bold),
-            Dock = DockStyle.Fill,
+            Dock = DockStyle.Top,
+            Height = 30,
             TextAlign = ContentAlignment.MiddleLeft
         };
     }
@@ -270,12 +239,8 @@ public class BorrowListControl : UserControl
         grid.ReadOnly = true;
         grid.AllowUserToAddRows = false;
         grid.AllowUserToDeleteRows = false;
-        grid.AutoSizeColumnsMode =
-            DataGridViewAutoSizeColumnsMode.Fill;
-
-        grid.SelectionMode =
-            DataGridViewSelectionMode.FullRowSelect;
-
+        grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+        grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
         grid.MultiSelect = false;
         grid.RowHeadersVisible = false;
         grid.BackgroundColor = Color.White;
@@ -305,13 +270,10 @@ public class BorrowListControl : UserControl
         };
     }
 
-    // Tải toàn bộ danh sách phiếu mượn
     public void LoadData()
     {
         try
         {
-            _searchBox.Clear();
-
             var readers = _readerService.GetAllReaders();
 
             var readerNames = readers.ToDictionary(
@@ -320,22 +282,33 @@ public class BorrowListControl : UserControl
 
             var borrows = _borrowService.GetAllBorrows();
 
-            _allBorrows = borrows.Select(b => new BorrowRow
+            _allBorrows = borrows.Select(b =>
             {
-                BorrowID = b.BorrowID,
-                BorrowCode = b.BorrowCode,
-                ReaderID = b.ReaderID,
+                int overdueDays = 0;
 
-                ReaderName = readerNames.ContainsKey(b.ReaderID)
-                    ? readerNames[b.ReaderID]
-                    : "Không xác định",
+                if (b.Status == BorrowStatus.Overdue)
+                {
+                    overdueDays = Math.Max(
+                        0,
+                        (DateTime.Today - b.DueDate.Date).Days);
+                }
 
-                BorrowDate = b.BorrowDate.ToString("dd/MM/yyyy"),
-                DueDate = b.DueDate.ToString("dd/MM/yyyy"),
-                Status = b.Status
+                return new BorrowRow
+                {
+                    BorrowID = b.BorrowID,
+                    BorrowCode = b.BorrowCode,
+                    ReaderID = b.ReaderID,
+                    ReaderName = readerNames.ContainsKey(b.ReaderID)
+                        ? readerNames[b.ReaderID]
+                        : "Không xác định",
+                    BorrowDate = b.BorrowDate.ToString("dd/MM/yyyy"),
+                    DueDate = b.DueDate.ToString("dd/MM/yyyy"),
+                    OverdueDays = overdueDays,
+                    Status = b.Status
+                };
             }).ToList();
 
-            DisplayBorrows(_allBorrows);
+            SearchBorrows();
         }
         catch (Exception ex)
         {
@@ -347,64 +320,58 @@ public class BorrowListControl : UserControl
         }
     }
 
-    // Hiển thị danh sách phiếu lên bảng
-    private void DisplayBorrows(List<BorrowRow> borrows)
-    {
-        _borrowGrid.DataSource = null;
-        _detailGrid.DataSource = null;
-
-        _borrowGrid.DataSource = borrows;
-
-        _borrowCountLabel.Text =
-            $"Tổng số phiếu: {borrows.Count}";
-
-        if (_borrowGrid.Rows.Count > 0)
-        {
-            _borrowGrid.ClearSelection();
-
-            _borrowGrid.CurrentCell =
-                _borrowGrid.Rows[0].Cells[0];
-
-            _borrowGrid.Rows[0].Selected = true;
-
-            LoadSelectedDetails();
-        }
-    }
-
-    // Tìm kiếm phiếu mượn
     private void SearchBorrows()
     {
         string keyword = _searchBox.Text.Trim();
 
-        if (string.IsNullOrWhiteSpace(keyword))
+        var results = _allBorrows.AsEnumerable();
+
+        if (_statusFilter.SelectedIndex == 1)
         {
-            DisplayBorrows(_allBorrows);
-            return;
+            results = results.Where(b =>
+                b.Status == BorrowStatus.Overdue);
         }
 
-        var results = _allBorrows
-            .Where(b =>
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            results = results.Where(b =>
                 b.BorrowCode.Contains(
-                    keyword,
-                    StringComparison.OrdinalIgnoreCase)
+                    keyword, StringComparison.OrdinalIgnoreCase)
                 ||
                 b.ReaderName.Contains(
-                    keyword,
-                    StringComparison.OrdinalIgnoreCase)
+                    keyword, StringComparison.OrdinalIgnoreCase)
                 ||
                 b.Status.Contains(
-                    keyword,
-                    StringComparison.OrdinalIgnoreCase))
-            .ToList();
+                    keyword, StringComparison.OrdinalIgnoreCase));
+        }
 
-        DisplayBorrows(results);
+        DisplayBorrows(results.ToList());
     }
 
-    // Tải chi tiết của phiếu đang chọn
+    private void DisplayBorrows(List<BorrowRow> borrows)
+    {
+        _borrowGrid.DataSource = null;
+        _borrowGrid.DataSource = borrows;
+
+        _borrowCountLabel.Text = $"Tổng số phiếu: {borrows.Count}";
+
+        if (_borrowGrid.Rows.Count > 0)
+        {
+            _borrowGrid.ClearSelection();
+            _borrowGrid.Rows[0].Selected = true;
+            _borrowGrid.CurrentCell = _borrowGrid.Rows[0].Cells[0];
+
+            LoadSelectedDetails();
+        }
+        else
+        {
+            _detailGrid.DataSource = null;
+        }
+    }
+
     private void LoadSelectedDetails()
     {
-        if (_borrowGrid.CurrentRow?.DataBoundItem
-            is not BorrowRow borrow)
+        if (_borrowGrid.CurrentRow?.DataBoundItem is not BorrowRow borrow)
         {
             _detailGrid.DataSource = null;
             return;
@@ -418,18 +385,15 @@ public class BorrowListControl : UserControl
                 b => b.BookID,
                 b => b.BookName);
 
-            var details =
-                _borrowService.GetBorrowDetails(borrow.BorrowID);
+            var details = _borrowService.GetBorrowDetails(borrow.BorrowID);
 
             var rows = details.Select(d => new BorrowDetailRow
             {
                 BorrowDetailID = d.BorrowDetailID,
                 BookID = d.BookID,
-
                 BookTitle = bookNames.ContainsKey(d.BookID)
                     ? bookNames[d.BookID]
                     : "Không xác định",
-
                 Quantity = d.Quantity,
                 ReturnedQuantity = d.ReturnedQuantity,
                 RemainingQuantity = d.RemainingQuantity,
@@ -440,16 +404,6 @@ public class BorrowListControl : UserControl
             _detailGrid.DataSource = rows;
 
             _returnQuantity.Value = 1;
-
-            if (_detailGrid.Rows.Count > 0)
-            {
-                _detailGrid.ClearSelection();
-
-                _detailGrid.CurrentCell =
-                    _detailGrid.Rows[0].Cells[0];
-
-                _detailGrid.Rows[0].Selected = true;
-            }
         }
         catch (Exception ex)
         {
@@ -461,7 +415,173 @@ public class BorrowListControl : UserControl
         }
     }
 
-    // Xử lý trả sách
+    // Hiển thị lịch sử trả sách của phiếu đang chọn
+    private void ShowReturnHistory()
+    {
+        if (_borrowGrid.CurrentRow?.DataBoundItem is not BorrowRow borrow)
+        {
+            MessageBox.Show("Vui lòng chọn phiếu mượn cần xem lịch sử.");
+            return;
+        }
+
+        try
+        {
+            var histories = _historyService.GetByBorrowID(borrow.BorrowID);
+
+            if (histories.Count == 0)
+            {
+                MessageBox.Show(
+                    "Phiếu mượn này chưa có lịch sử trả sách.",
+                    "Thông báo",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+
+                return;
+            }
+
+            using Form historyForm = new Form
+            {
+                Text = $"LỊCH SỬ TRẢ SÁCH - {borrow.BorrowCode}",
+                StartPosition = FormStartPosition.CenterParent,
+                Size = new Size(1000, 520),
+                MinimumSize = new Size(800, 400),
+                Font = new Font("Segoe UI", 9),
+                BackColor = Color.White
+            };
+
+            var title = new Label
+            {
+                Text = $"LỊCH SỬ TRẢ SÁCH - {borrow.BorrowCode}",
+                Dock = DockStyle.Top,
+                Height = 45,
+                Font = new Font("Segoe UI", 14, FontStyle.Bold),
+                TextAlign = ContentAlignment.MiddleLeft,
+                Padding = new Padding(10, 0, 0, 0)
+            };
+
+            var filterPanel = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Top,
+                Height = 45,
+                Padding = new Padding(10, 5, 5, 5),
+                WrapContents = false
+            };
+
+            var filter = new ComboBox
+            {
+                Width = 180,
+                DropDownStyle = ComboBoxStyle.DropDownList
+            };
+
+            filter.Items.AddRange(new object[]
+            {
+                "Tất cả lịch sử",
+                "Trả đúng hạn",
+                "Trả quá hạn"
+            });
+
+            filter.SelectedIndex = 0;
+
+            var countLabel = new Label
+            {
+                AutoSize = true,
+                Margin = new Padding(10, 7, 5, 5)
+            };
+
+            var grid = new DataGridView
+            {
+                Dock = DockStyle.Fill,
+                ReadOnly = true,
+                AllowUserToAddRows = false,
+                AllowUserToDeleteRows = false,
+                AutoGenerateColumns = false,
+                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
+                SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+                MultiSelect = false,
+                RowHeadersVisible = false,
+                BackgroundColor = Color.White
+            };
+
+            grid.Columns.Add(CreateColumn(
+                nameof(ReturnHistory.HistoryID), "Mã lịch sử"));
+
+            grid.Columns.Add(CreateColumn(
+                nameof(ReturnHistory.ReaderName), "Độc giả"));
+
+            grid.Columns.Add(CreateColumn(
+                nameof(ReturnHistory.BookTitle), "Tên sách"));
+
+            grid.Columns.Add(CreateColumn(
+                nameof(ReturnHistory.ReturnQuantity), "Số lượng trả"));
+
+            grid.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                DataPropertyName = nameof(ReturnHistory.ReturnDate),
+                HeaderText = "Ngày trả",
+                Name = "ReturnDate",
+                DefaultCellStyle = new DataGridViewCellStyle
+                {
+                    Format = "dd/MM/yyyy HH:mm:ss"
+                }
+            });
+
+            grid.Columns.Add(CreateColumn(
+                nameof(ReturnHistory.OverdueDays), "Số ngày quá hạn"));
+
+            grid.Columns.Add(CreateColumn(
+                nameof(ReturnHistory.ReturnStatus), "Kết quả"));
+
+            void DisplayHistory()
+            {
+                IEnumerable<ReturnHistory> result = histories;
+
+                if (filter.SelectedIndex == 1)
+                {
+                    result = result.Where(h => h.OverdueDays == 0);
+                }
+                else if (filter.SelectedIndex == 2)
+                {
+                    result = result.Where(h => h.OverdueDays > 0);
+                }
+
+                var rows = result.ToList();
+
+                grid.DataSource = null;
+                grid.DataSource = rows;
+
+                countLabel.Text = $"Số lần trả: {rows.Count}";
+            }
+
+            filter.SelectedIndexChanged += (_, _) => DisplayHistory();
+
+            filterPanel.Controls.Add(new Label
+            {
+                Text = "Lọc lịch sử:",
+                AutoSize = true,
+                Margin = new Padding(0, 7, 5, 5)
+            });
+
+            filterPanel.Controls.Add(filter);
+            filterPanel.Controls.Add(countLabel);
+
+            historyForm.Controls.Add(grid);
+            historyForm.Controls.Add(filterPanel);
+            historyForm.Controls.Add(title);
+
+            DisplayHistory();
+
+            historyForm.ShowDialog(this);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(
+                "Không thể tải lịch sử trả sách.\n" + ex.Message,
+                "Lỗi",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Error);
+        }
+    }
+
     private void ReturnBook()
     {
         if (_detailGrid.CurrentRow?.DataBoundItem
@@ -505,12 +625,7 @@ public class BorrowListControl : UserControl
 
             if (success)
             {
-                MessageBox.Show(
-                    "Trả sách thành công!",
-                    "Thông báo",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
-
+                MessageBox.Show("Trả sách thành công!");
                 LoadData();
             }
         }
@@ -526,19 +641,16 @@ public class BorrowListControl : UserControl
         }
     }
 
-    // Xử lý hủy phiếu
     private void CancelBorrow()
     {
-        if (_borrowGrid.CurrentRow?.DataBoundItem
-            is not BorrowRow borrow)
+        if (_borrowGrid.CurrentRow?.DataBoundItem is not BorrowRow borrow)
         {
             MessageBox.Show("Vui lòng chọn phiếu cần hủy.");
             return;
         }
 
         DialogResult result = MessageBox.Show(
-            $"Bạn có chắc chắn muốn hủy phiếu {borrow.BorrowCode}?\n" +
-            "Chỉ có thể hủy phiếu chưa trả bất kỳ cuốn sách nào.",
+            $"Bạn có chắc chắn muốn hủy phiếu {borrow.BorrowCode}?",
             "Xác nhận hủy phiếu",
             MessageBoxButtons.YesNo,
             MessageBoxIcon.Warning);
@@ -548,17 +660,11 @@ public class BorrowListControl : UserControl
 
         try
         {
-            bool success =
-                _borrowService.CancelBorrow(borrow.BorrowID);
+            bool success = _borrowService.CancelBorrow(borrow.BorrowID);
 
             if (success)
             {
-                MessageBox.Show(
-                    "Hủy phiếu mượn thành công!",
-                    "Thông báo",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
-
+                MessageBox.Show("Hủy phiếu mượn thành công!");
                 LoadData();
             }
         }
@@ -575,34 +681,23 @@ public class BorrowListControl : UserControl
     private class BorrowRow
     {
         public int BorrowID { get; set; }
-
         public string BorrowCode { get; set; } = "";
-
         public int ReaderID { get; set; }
-
         public string ReaderName { get; set; } = "";
-
         public string BorrowDate { get; set; } = "";
-
         public string DueDate { get; set; } = "";
-
+        public int OverdueDays { get; set; }
         public string Status { get; set; } = "";
     }
 
     private class BorrowDetailRow
     {
         public int BorrowDetailID { get; set; }
-
         public int BookID { get; set; }
-
         public string BookTitle { get; set; } = "";
-
         public int Quantity { get; set; }
-
         public int ReturnedQuantity { get; set; }
-
         public int RemainingQuantity { get; set; }
-
         public string Status { get; set; } = "";
     }
 }

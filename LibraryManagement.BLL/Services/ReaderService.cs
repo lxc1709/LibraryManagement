@@ -1,5 +1,4 @@
-﻿
-using System;
+﻿using System;
 using System.Collections.Generic;
 using LibraryManagement.DAL.Repositories;
 using LibraryManagement.Models;
@@ -65,7 +64,7 @@ namespace LibraryManagement.BLL.Services
             return _readerRepository.Deactivate(readerID);
         }
 
-        // Kích hoạt lại độc giả
+        // 6. Kích hoạt lại độc giả
         public bool ActivateReader(int readerID)
         {
             if (readerID <= 0)
@@ -74,7 +73,16 @@ namespace LibraryManagement.BLL.Services
             return _readerRepository.Activate(readerID);
         }
 
-        // 6. Kiểm tra dữ liệu độc giả
+        // 7. Xóa vĩnh viễn độc giả
+        public bool DeleteReader(int readerID)
+        {
+            if (readerID <= 0)
+                throw new ArgumentException("Mã độc giả không hợp lệ.");
+
+            return _readerRepository.Delete(readerID);
+        }
+
+        // 8. Kiểm tra dữ liệu độc giả
         private void ValidateReader(Reader reader)
         {
             ArgumentNullException.ThrowIfNull(reader);
